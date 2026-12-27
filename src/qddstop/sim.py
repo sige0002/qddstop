@@ -29,6 +29,8 @@ class Trace:
     """States at every tick and applied commands on each following interval.
 
     There is one more state than command. The last state has no applied torque.
+    A plant limit fault between ticks ends the last interval early. In that
+    case fault_substep gives the one-based subdivision within that interval.
     """
 
     method: str
@@ -50,6 +52,8 @@ class Trace:
     hold_effort: Vector
     absorption_w: float
     acceleration: Vector
+    substeps: int = 1
+    fault_substep: int | None = None
 
     @property
     def power(self) -> Vector:
@@ -82,12 +86,16 @@ class Trace:
         on_hold = np.asarray([m in ("capture", "hold") for m in self.mode], dtype=bool)
         limits = np.where(on_hold[:, None], self.hold_effort, self.effort)
         ratios = np.abs(self.tau) / limits
-        avg_accel = np.abs(np.diff(self.v, axis=0)) / self.dt
+        intervals = np.full(len(self.tau), self.dt, dtype=float)
+        if self.fault_substep is not None:
+            intervals[-1] = self.dt * self.fault_substep / self.substeps
+        avg_accel = np.abs(np.diff(self.v, axis=0)) / intervals[:, None]
         # Compare the actual simulated change in motion against configured
         # budgets, independently of controller acceptance. This catches model
         # mismatch and drift between command instants.
         work = np.maximum(-self.tau * np.diff(self.q, axis=0), 0.0).sum(axis=1)
-        peak_interval_w = float(work[active].max(initial=0.0) / self.dt)
+        interval_power = work / intervals
+        peak_interval_w = float(interval_power[active].max(initial=0.0))
         peak_sample_w = float(self.power[active].max(initial=0.0))
         peak_accel = float((avg_accel[active] / self.acceleration).max(initial=0.0))
         peak_effort = float(ratios[active].max(initial=0.0))
@@ -95,7 +103,7 @@ class Trace:
         # receives control. Report this separately from an active overrun.
         delay_power = max(
             float(self.power[~active].max(initial=0.0)),
-            float(work[~active].max(initial=0.0) / self.dt),
+            float(interval_power[~active].max(initial=0.0)),
         )
         delay_accel = float((avg_accel[~active] / self.acceleration).max(initial=0.0))
         delay_effort = float(ratios[~active].max(initial=0.0))
@@ -117,6 +125,8 @@ class Trace:
             "method": self.method,
             "fault": self.fault,
             "end_s": float(self.time[-1]),
+            "substeps": self.substeps,
+            "fault_substep": self.fault_substep,
             "settled_s": self.settled_s,
             "hold_s": self.hold_s,
             "initial_kinetic_j": float(kinetic[0]),
@@ -200,6 +210,16 @@ def _integrate(robot: Robot, q: Vector, v: Vector, tau: Vector, h: float) -> tup
     return q + (h / 6) * (v + 2 * v2 + 2 * v3 + v4), v + (h / 6) * (a1 + 2 * a2 + 2 * a3 + a4)
 
 
+def _plant_fault(plant: Robot, q: Vector, v: Vector) -> str | None:
+    if not np.isfinite(q).all() or not np.isfinite(v).all():
+        raise ValueError("nonfinite simulated state, check inertias and integration step")
+    if np.any(q < plant.lower) or np.any(q > plant.upper):
+        return "plant_joint_position"
+    if np.any(np.abs(v) > plant.speed):
+        return "plant_joint_speed"
+    return None
+
+
 def simulate(
     robot: Robot,
     limits: Limits,
@@ -252,20 +272,16 @@ def simulate(
     brake.request()
     qs, vs, energies, torques = [], [], [], []
     modes, bindings = [], []
-    fault = None
+    fault = _plant_fault(plant, x, y)
+    fault_substep = None
     for i in range(count + 1):
         t = i * dt
         terms = plant.dynamics(x, y)
         qs.append(x)
         vs.append(y)
         energies.append(0.5 * float(y @ (terms.mass @ y)))
-        if np.any(x < plant.lower) or np.any(x > plant.upper):
-            fault = "plant_joint_position"
-            break
-        if np.any(np.abs(y) > plant.speed):
-            fault = "plant_joint_speed"
-            break
-        if i == count:
+        # Record the terminal observation before leaving, even for a partial tick.
+        if fault or i == count:
             break
         binding = ""
         if i < latency:
@@ -289,17 +305,23 @@ def simulate(
         modes.append(mode)
         bindings.append(binding)
         torques.append(tau)
-        for _ in range(substeps):
+        for step in range(1, substeps + 1):
             x, y = _integrate(plant, x, y, tau, dt / substeps)
-        if not np.isfinite(x).all() or not np.isfinite(y).all():
-            raise ValueError("nonfinite simulated state, check inertias and integration step")
+            fault = _plant_fault(plant, x, y)
+            if fault:
+                if step < substeps:
+                    fault_substep = step
+                break
+    time = np.arange(len(qs), dtype=np.float64) * dt
+    if fault_substep is not None:
+        time[-1] = time[-2] + dt * fault_substep / substeps
     paths = {p.name: np.stack([plant.point(xi, p.link, p.offset) for xi in qs]) for p in probes}
     return Trace(
         method,
         robot.names,
         dt,
         delay,
-        np.arange(len(qs), dtype=np.float64) * dt,
+        time,
         np.stack(qs),
         np.stack(vs),
         np.array(energies),
@@ -314,4 +336,6 @@ def simulate(
         brake.hold_effort,
         brake.absorption_w,
         brake.acceleration,
+        substeps,
+        fault_substep,
     )

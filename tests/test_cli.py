@@ -88,3 +88,36 @@ def test_run_cannot_replace_input_scene_with_summary(tmp_path):
     before = scene.read_bytes()
     assert main(["run", str(scene), "--out", str(tmp_path)]) == 2
     assert scene.read_bytes() == before
+
+
+def test_scan_exports_early_limit_fault_at_observed_time(tmp_path, capsys):
+    raw = json.loads((ROOT / "examples/pendulum.json").read_text())
+    raw.update(
+        urdf=str(ROOT / "examples/pendulum.urdf"),
+        dt=0.01,
+        delay=0.01,
+        substeps=64,
+        q=[2.7999],
+        v=[0.09],
+        previous_tau=[-5.0],
+    )
+    src = tmp_path / "scene.json"
+    src.write_text(json.dumps(raw))
+    assert main(["run", str(src), "--out", str(tmp_path)]) == 1
+    assert "plant_joint_position at 1.40625 ms (substep 9/64)" in capsys.readouterr().out
+    log = tmp_path / "log.csv"
+    log.write_text("time,q.hinge,v.hinge,tau.hinge\n42,2.7999,.09,-5\n")
+    assert main(["scan", str(src), str(log), "--use-tau", "--out", str(tmp_path)]) == 1
+    with (tmp_path / "scan.csv").open() as stream:
+        row = next(csv.DictReader(stream))
+    assert float(row["time"]) == 42
+    stats = json.loads((tmp_path / "summary.json").read_text())["methods"]["brake"]
+    for result in (row, stats):
+        assert result["fault"] == "plant_joint_position"
+        assert int(result["fault_substep"]) == 9 and int(result["substeps"]) == 64
+        assert float(result["end_s"]) == pytest.approx(0.00140625)
+    with (tmp_path / "brake.csv").open() as stream:
+        delay, end = csv.DictReader(stream)
+    assert delay["mode"] == "delay" and float(delay["tau.hinge"]) == -5
+    assert end["mode"] == "fault" and end["tau.hinge"] == ""
+    assert float(end["q.hinge"]) > 2.8 and float(end["time"]) == stats["end_s"]

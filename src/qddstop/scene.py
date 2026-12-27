@@ -123,6 +123,9 @@ def _metrics(trace: Trace) -> dict:
     peak = max((v["peak_displacement_m"] for v in stats["probes"].values()), default=None)
     result = {
         "fault": trace.fault,
+        "end_s": stats["end_s"],
+        "substeps": trace.substeps,
+        "fault_substep": trace.fault_substep,
         "held": trace.hold_s is not None,
         "hold_s": trace.hold_s,
         "settled_s": trace.settled_s,

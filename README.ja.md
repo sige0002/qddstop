@@ -46,6 +46,8 @@ qddstop scan run/openarm.json run/brake.csv --stride 25 --out scan
 - `scan/scan.csv` に、ログの25行ごとに停止を要求した場合の結果が入ります。独自ログは `time` 列と各関節の `q.関節名`、`v.関節名` 列をSI単位で用意します。
 - `qddstop inspect examples/pendulum.urdf` で関節順とURDFの制約を確認できます。[1軸の設定例](examples/pendulum.json)と[入力仕様](docs/inputs.md)も参照してください。
 
+設定の `substeps`（既定1、最大64）を増やすと、制御周期を変えずに応答遅れを含む各周期の途中でも関節位置と速度を検査します。周期途中の逸脱が見つかると、その時点で計算を打ち切ります。`summary.json` の `end_s` は要求から検出までの秒数、`fault_substep` は最終周期の何分割目で検出したかを示します。分割点の間で生じて解消する逸脱は見逃すことがあります。
+
 ## 制御側の扱い
 
 上位AIを監視する処理が `brake.request("policy_timeout")` を呼んだ後、計測値ごとに `brake.step(...)` を実行します。制動中は全関節の連成を考慮して減速度を決めます。低速になった段階で保持目標を固定し、速度が許容範囲に入ったことを確認します。異常時の `tau=None` をゼロトルクとして送信しないでください。復帰には外部での支持と明示的なリセットが必要です。

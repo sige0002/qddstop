@@ -633,7 +633,11 @@
         stat.fault ? "Trial ended" : stat.hold_s != null ? "Hold latched" : "Settled",
         "sub",
       );
-      el("div", right, ms(stat.fault ? stat.end_s : (stat.hold_s ?? stat.settled_s)), "moment");
+      const moment =
+        stat.fault_substep == null
+          ? ms(stat.fault ? stat.end_s : (stat.hold_s ?? stat.settled_s))
+          : Number((1000 * stat.end_s).toPrecision(7)) + " ms";
+      el("div", right, moment, "moment");
       const mark = el("span", $("legend"), name);
       mark.style.setProperty("--accent", chart);
       return { tr, stat, color, chart, name, lane, canvas, badge, label, read };
@@ -949,6 +953,10 @@
         const reading = hasTip
           ? (stat.probes[d.probes[selected]].peak_displacement_m * 1000).toFixed(1) + " mm"
           : stat.peak_kinetic_j.toFixed(3) + " J";
+        const fault =
+          stat.fault_substep == null
+            ? stat.fault
+            : stat.fault + " (substep " + stat.fault_substep + "/" + stat.substeps + ")";
         table($("stats"), [
           name,
           ms(stat.settled_s),
@@ -956,7 +964,7 @@
           reading,
           stat.peak_active_absorption_w.toFixed(2) + " W",
           stat.absorbed_j.toFixed(3) + " J",
-          stat.fault ??
+          fault ??
             (stat.exceeded.length
               ? stat.exceeded.join(", ")
               : stat.hold_s != null

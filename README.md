@@ -44,7 +44,7 @@ Open `run/report.html`. The same folder contains an editable URDF and scenario, 
 
 ## Find the hardest stop in a recording
 
-The scanner simulates a stop **starting at each selected state**. It checks the logged timestamps and joint names. It also flags simulated motion exceeding a budget between controller samples.
+The scanner simulates a stop **starting at each selected state**. It checks the logged timestamps and joint names. It checks interval-average budgets. Set `substeps` above one to check joint position and speed limits at additional points between controller samples, including during the delay. Violations between checks can still be missed.
 
 ```sh
 qddstop scan run/openarm.json run/brake.csv --stride 25 --out scan

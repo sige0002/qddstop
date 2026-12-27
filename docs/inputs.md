@@ -33,7 +33,7 @@ Start from [the one-axis example](../examples/pendulum.json) or [OpenArm V2](../
 | `delay` | Seconds during which the previous torque is held before intervention. Default zero, shorter than the horizon, integer ticks. |
 | `previous_tau` | Optional vector applied during the delay. Defaults to the initial bias, which gives zero model acceleration at the initial instant only. |
 | `fixed_gain` | Comparator gain in inverse seconds. Defaults to 6. The bundled dual-arm example uses 11. |
-| `substeps` | RK4 integration subdivisions per control period, from 1 to 64. Default one. |
+| `substeps` | RK4 subdivisions per control period, from 1 to 64. Default one. Each completed subdivision checks plant joint positions and speeds. |
 
 ### Limits
 
@@ -75,12 +75,18 @@ The replay evaluates the previous command against the configured peak effort, ac
 
 The representative trace prioritizes the first fault, then absent hold, then a replay budget overrun, then nominal operation. Within each non-fault group, the largest probe displacement wins. If no probe is defined, the longest time to hold wins. A scan considers only selected recorded states. The intervals between them have no coverage.
 
+## Checking between controller ticks
+
+Set `substeps` above one to check the plant more frequently during both the reaction delay and active motion. The controller still updates once per `dt`. The first observed URDF position or speed violation ends the trial with `plant_joint_position` or `plant_joint_speed`. A violation that occurs and clears between subdivision endpoints can still go undetected.
+
+For example, in the pendulum scene set `q` to `[2.7999]`, `v` to `[0.09]`, `previous_tau` to `[-5]` and both `dt` and `delay` to `0.01`. The hinge starts and ends the delay below 2.8 rad when checked only at controller ticks. With 64 subdivisions the replay observes a violation at subdivision 9, or 1.40625 ms after the request. This is the first detected violation. The actual crossing may have occurred earlier.
+
 ## Outputs
 
 - `report.html` is self-contained. It draws the joint centers and illustrative link widths. Use CSV for the full resolution on long traces.
-- `brake.csv` records every control tick. `q.NAME` and `v.NAME` refer to that instant and `tau.NAME` to the following interval. The terminal row has no command. With `--compare`, the other trials are `fixed.csv` and `off.csv`.
+- `brake.csv` records every control tick. `q.NAME` and `v.NAME` refer to that instant and `tau.NAME` to the following interval. The terminal row has no command. For a fault between ticks it records the offending state at its subdivision time. Interval averages use the shorter final duration. With `--compare`, the other trials are `fixed.csv` and `off.csv`.
 - `positions.csv` contains only `time` and named positions of the active brake trial. A failed trial yields a partial trace. Check `summary.json` before downstream use.
-- `summary.json` gives per-method metrics, limiting axes, excursions, trial faults and a list of exceeded budgets. The optional speed and reaction-delay grid also writes `sweep.csv`.
+- `summary.json` gives per-method metrics, limiting axes, excursions, trial faults and a list of exceeded budgets. The optional speed and reaction-delay grid also writes `sweep.csv`. In both files and in `scan.csv`, `end_s` measures time since the simulated request. For faults strictly between ticks, `fault_substep` counts completed subdivisions in the final interval starting at 1, out of `substeps`. Otherwise it is null in JSON or blank in CSV.
 - `scan.csv` gives the result at every tested starting row. Other scan outputs apply only to the selected representative trace.
 
 Exit code 0 means the main brake reached sustained hold with no detected budget overrun. A scan requires this for every selected row. Code 1 signals a flagged trial. Code 2 signals an invalid invocation or input. Comparative and sweep trials remain diagnostics and do not set the main trial's exit code. Use a fresh output folder to avoid mixing results from different runs.

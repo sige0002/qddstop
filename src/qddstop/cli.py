@@ -162,13 +162,17 @@ def main(argv: list[str] | None = None) -> int:
         write_results(args.out, s, traces, rows)
         print(f"{s.title} | {s.robot.n} axes | {1 / s.dt:g} Hz | delay {1000 * s.delay:g} ms")
         for trace in traces:
-            status = (
-                f"{trace.fault} at {trace.time[-1] * 1e3:.1f} ms"
-                if trace.fault
-                else "unsettled"
-                if trace.settled_s is None
-                else f"settled {trace.settled_s * 1e3:.1f} ms"
-            )
+            if trace.fault_substep is not None:
+                status = (
+                    f"{trace.fault} at {trace.time[-1] * 1e3:.9g} ms "
+                    f"(substep {trace.fault_substep}/{trace.substeps})"
+                )
+            elif trace.fault:
+                status = f"{trace.fault} at {trace.time[-1] * 1e3:.1f} ms"
+            elif trace.settled_s is None:
+                status = "unsettled"
+            else:
+                status = f"settled {trace.settled_s * 1e3:.1f} ms"
             if trace.hold_s is not None:
                 status += f", hold {trace.hold_s * 1e3:.1f} ms"
             stats = trace.summary()

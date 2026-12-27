@@ -162,3 +162,81 @@ def test_command_feasibility_does_not_hide_acceleration_overrun(arm):
     tr = arm.run(speed_scale=1.75, delay=0.04)
     assert tr.hold_s is not None
     assert tr.summary()["exceeded"] == ["interval_acceleration"]
+
+
+def test_delay_limit_crossing_and_return_between_ticks(pendulum):
+    scene = replace(
+        pendulum,
+        q=np.array([2.7999]),
+        v=np.array([0.09]),
+        dt=0.01,
+        delay=0.01,
+        previous_tau=[-5.0],
+    )
+    # Both controller samples are inside the limit. The held effort reverses velocity.
+    coarse = scene.run()
+    assert coarse.hold_s is not None and coarse.q[1, 0] < 2.8
+    fine = replace(scene, substeps=64).run()
+    assert fine.fault == "plant_joint_position" and fine.fault_substep == 9
+    assert fine.mode == ("delay",) and fine.hold_s is None
+    assert fine.q[-1, 0] > 2.8
+    elapsed = scene.dt * 9 / 64
+    np.testing.assert_allclose(fine.time, [0, elapsed])
+    stats = fine.summary()
+    assert stats["end_s"] == pytest.approx(elapsed)
+    assert stats["peak_delay_interval_accel_fraction"] == pytest.approx(
+        abs(fine.v[1, 0] - fine.v[0, 0]) / elapsed / scene.limits.acceleration
+    )
+    assert stats["absorbed_j"] == pytest.approx(5 * (fine.q[1, 0] - fine.q[0, 0]))
+    # The same 5 ms observation can be an interior subdivision or a control tick.
+    interior = replace(scene, substeps=2).run()
+    tick = replace(scene, dt=0.005).run()
+    assert interior.fault == tick.fault == fine.fault
+    assert interior.fault_substep == 1 and tick.fault_substep is None
+    np.testing.assert_array_equal(interior.time, tick.time)
+    np.testing.assert_array_equal(interior.q, tick.q)
+
+
+def test_speed_limit_between_ticks_on_final_interval(pendulum):
+    scene = replace(
+        pendulum, q=np.array([-0.12]), v=np.array([7.988]), dt=0.01, duration=0.02, delay=0
+    )
+    assert scene.run("off").fault is None
+    fine = replace(scene, substeps=2).run("off")
+    assert fine.fault == "plant_joint_speed" and fine.fault_substep == 1
+    assert fine.v[-1, 0] > 8
+    np.testing.assert_allclose(fine.time, [0, 0.01, 0.015])
+    assert fine.mode == ("off", "off")
+    assert len(fine.tau) + 1 == len(fine.kinetic_j) == len(fine.paths["Tip"]) == 3
+
+
+def test_fault_at_last_subdivision_is_a_full_tick(pendulum):
+    tr = replace(
+        pendulum,
+        q=np.array([2.799]),
+        v=np.array([0.12]),
+        dt=0.01,
+        delay=0.01,
+        previous_tau=[2.0],
+        substeps=4,
+    ).run()
+    assert tr.fault == "plant_joint_position" and tr.fault_substep is None
+    np.testing.assert_array_equal(tr.time, [0, 0.01])
+
+
+def test_partial_interval_power_uses_actual_duration(pendulum):
+    tr = replace(
+        pendulum,
+        q=np.array([-1.0]),
+        v=np.array([7.98]),
+        dt=0.01,
+        delay=0.01,
+        previous_tau=[-1.0],
+        limits=replace(pendulum.limits, absorption_w=7.985),
+        substeps=4,
+    ).run()
+    assert tr.fault == "plant_joint_speed" and tr.fault_substep == 1
+    stats = tr.summary()
+    assert tr.power[0] < tr.absorption_w
+    assert stats["peak_delay_absorption_w"] == pytest.approx(stats["absorbed_j"] / 0.0025)
+    assert stats["exceeded"] == ["delay_absorption"]
