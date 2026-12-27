@@ -1,0 +1,83 @@
+import csv
+import json
+from pathlib import Path
+
+import pytest
+
+from qddstop import load_scene
+from qddstop.cli import main
+from qddstop.scene import copy_example
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_inspect_output_has_order_and_units(capsys):
+    assert main(["inspect", str(ROOT / "examples/pendulum.urdf")]) == 0
+    spec = json.loads(capsys.readouterr().out)
+    assert spec["joint_order"] == ["hinge"] and spec["unit"] == ["rad"]
+
+
+def test_demo_exports_valid_csv_and_json(tmp_path):
+    assert main(["demo", "--out", str(tmp_path), "--no-sweep"]) == 0
+    result = json.loads((tmp_path / "summary.json").read_text())
+    assert result["methods"]["brake"]["fault"] is None
+    traces = list(csv.reader((tmp_path / "brake.csv").open()))
+    assert traces[-1][1] == "end" and traces[-1][4] == ""
+    assert len({len(row) for row in traces}) == 1
+    states = list(csv.reader((tmp_path / "positions.csv").open()))
+    assert states[0] == ["time", *result["joints"]]
+    assert len(states) == len(traces) == 352
+    assert (tmp_path / "report.html").is_file()
+    assert main(["run", str(tmp_path / "openarm.json"), "--out", str(tmp_path / "copy")]) == 0
+    assert (tmp_path / "copy/brake.csv").read_bytes() == (tmp_path / "brake.csv").read_bytes()
+
+
+def test_fault_does_not_return_success(tmp_path):
+    assert (
+        main(
+            [
+                "demo",
+                "--out",
+                str(tmp_path),
+                "--speed-scale",
+                "2",
+                "--delay-ms",
+                "0",
+                "--no-compare",
+                "--no-sweep",
+            ]
+        )
+        == 1
+    )
+    result = json.loads((tmp_path / "summary.json").read_text())
+    assert result["methods"]["brake"]["fault"] == "absorption_budget"
+    rows = list(csv.reader((tmp_path / "brake.csv").open()))
+    assert len(rows) == 2 and rows[1][1:3] == ["fault", "absorption_budget"]
+
+
+def test_scene_order_and_unsafe_labels(tmp_path):
+    p = copy_example(tmp_path)
+    data = json.loads(p.read_text())
+    data["joint_order"].reverse()
+    p.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="joint_order"):
+        load_scene(p)
+    data["joint_order"].reverse()
+    data["title"] = "</script><em>raw markup</em>"
+    p.write_text(json.dumps(data))
+    assert main(["run", str(p), "--out", str(tmp_path)]) == 0
+    assert data["title"] not in (tmp_path / "report.html").read_text()
+    assert main(["demo", "--out", str(tmp_path)]) == 2
+    assert data == json.loads(p.read_text())
+
+
+def test_strict_scene_parser(tmp_path):
+    p = copy_example(tmp_path)
+    data = json.loads(p.read_text())
+    data["derating"] = 0.1
+    p.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="unknown scene"):
+        load_scene(p)
+    p.write_text('{"dt":0.01,"dt":0.001}')
+    with pytest.raises(ValueError, match="duplicate"):
+        load_scene(p)

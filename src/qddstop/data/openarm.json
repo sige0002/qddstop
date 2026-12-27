@@ -1,0 +1,45 @@
+{
+  "title": "OpenArm V2 · 450 g left payload",
+  "urdf": "openarm_v2.urdf",
+  "locked": {
+    "openarm_left_finger_joint1": 0,
+    "openarm_right_finger_joint1": 0
+  },
+  "armature": [
+    0.016, 0.016, 0.030, 0.030, 0.002, 0.002, 0.002,
+    0.016, 0.016, 0.030, 0.030, 0.002, 0.002, 0.002
+  ],
+  "viscous": [0.13, 0.13, 0.33, 0.33, 0.03, 0.03, 0.03, 0.13, 0.13, 0.33, 0.33, 0.03, 0.03, 0.03],
+  "payloads": [
+    {"link": "openarm_left_ee_base_link", "mass": 0.45, "center": [0, 0, -0.15]}
+  ],
+  "joint_order": [
+    "openarm_left_joint1", "openarm_left_joint2", "openarm_left_joint3",
+    "openarm_left_joint4", "openarm_left_joint5", "openarm_left_joint6", "openarm_left_joint7",
+    "openarm_right_joint1", "openarm_right_joint2", "openarm_right_joint3",
+    "openarm_right_joint4", "openarm_right_joint5", "openarm_right_joint6", "openarm_right_joint7"
+  ],
+  "q": [-0.4, -0.33, 0, 1.15, 0, 0, 0, 0.4, 0.33, 0, 1.15, 0, 0, 0],
+  "v": [1.45, 0.3, 0.45, -0.9, -0.5, 0.33, 0.14, -0.95, -0.5, 0.3, 0.7, -0.2, 0.35, -0.25],
+  "limits": {
+    "effort": [25, 25, 16, 16, 5, 5, 5, 25, 25, 16, 16, 5, 5, 5],
+    "hold_effort": [17, 17, 8, 8, 2.5, 2.5, 2.5, 17, 17, 8, 8, 2.5, 2.5, 2.5],
+    "acceleration": [30, 30, 32, 32, 40, 40, 40, 30, 30, 32, 32, 40, 40, 40],
+    "absorption_w": 50,
+    "speed_tolerance": 0.01,
+    "capture_speed": 0.04,
+    "settle_s": 0.016,
+    "max_stop_s": 0.4,
+    "hold_omega": 30,
+    "hold_error": 0.05,
+    "min_decay": 1
+  },
+  "dt": 0.002,
+  "duration": 0.7,
+  "delay": 0.022,
+  "fixed_gain": 11,
+  "probes": [
+    {"name": "Left tip", "link": "openarm_left_ee_base_link", "offset": [0, 0, -0.15]},
+    {"name": "Right tip", "link": "openarm_right_ee_base_link", "offset": [0, 0, -0.15]}
+  ]
+}

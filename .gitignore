@@ -1,0 +1,15 @@
+.venv/
+.work/
+.idea/
+.vscode/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.coverage*
+build/
+dist/
+run/
+*.egg-info/
+__pycache__/
+*.py[cod]
+.DS_Store

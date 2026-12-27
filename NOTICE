@@ -1,0 +1,16 @@
+QDDstop
+
+The included dynamics-only OpenArm V2 URDF is adapted from
+enactic/openarm_description, revision
+1717c4fa8948cb8156fb1eea48307f5634a269e2, path
+assets/robot/openarm_v2.0/urdf/example/v2.urdf
+Copyright 2026 Enactic, Inc.
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+Visual and collision elements, hardware configuration and non-dynamics
+metadata were removed. Changes are described in tools/strip_urdf.py.
+No affiliation or endorsement is implied.
+
+The OpenArm V2 example's armature estimates are from
+enactic/openarm_mujoco, revision e7deadedb4efab16f7ae9dae0261bcefc726ae6e,
+v2/components/bimanual_common.xml, Copyright 2026 Enactic, Inc.
+Licensed under the Apache License, Version 2.0 (see LICENSE).

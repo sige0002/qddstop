@@ -1,0 +1,1083 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'"
+  />
+  <title>QDDstop · Stop replay</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      --ink: #0e202b;
+      --soft: #60717c;
+      --grid: #d6dedf;
+      --white: #fff;
+      --mint: #56ead1;
+      --panel: #122634;
+      --mono: ui-monospace, "DejaVu Sans Mono", monospace;
+      font:
+        15px/1.45 system-ui,
+        sans-serif;
+      color: var(--ink);
+      background: #eef3f3;
+    }
+    body {
+      margin: 0;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      color: inherit;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible {
+      outline: 3px solid #23b3ac;
+    }
+    main {
+      width: min(1200px, 96%);
+      margin: 0 auto;
+      padding: 18px 0 42px;
+    }
+    header,
+    .row,
+    .control,
+    .playbar,
+    .brand,
+    .laneTitle,
+    .numbers {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header,
+    .row,
+    .laneTitle {
+      justify-content: space-between;
+    }
+    header {
+      margin: 0 0 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-weight: 750;
+      font-size: 26px;
+      letter-spacing: -1.1px;
+      gap: 8px;
+    }
+    .brand svg {
+      width: 37px;
+      height: 37px;
+    }
+    .brand span {
+      color: #087b73;
+    }
+    .tag {
+      font: 11px var(--mono);
+      letter-spacing: 1.4px;
+      color: var(--soft);
+      text-transform: uppercase;
+    }
+    .row {
+      flex-wrap: wrap;
+    }
+    .brand .tag {
+      margin: 0 0 0 9px;
+      border-left: 1px solid #aebec1;
+      padding: 4px 0 4px 15px;
+    }
+    .case {
+      font-weight: 650;
+      letter-spacing: -0.3px;
+    }
+    .setup {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .small {
+      font: 12px/1.5 var(--mono);
+      color: var(--soft);
+    }
+    .viewer {
+      background: #0c1a24;
+      color: white;
+      overflow: hidden;
+      border-radius: 18px;
+      box-shadow: 0 4px 15px #23465718;
+    }
+    .topline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 11px 19px;
+      border-bottom: 1px solid #ffffff24;
+      font: 12px var(--mono);
+      color: #bbccda;
+    }
+    .topline b {
+      color: white;
+      font-weight: 500;
+    }
+    .viewer select,
+    .viewer button {
+      border: 1px solid #506877;
+      background: #182f3e;
+      border-radius: 7px;
+      font: 12px var(--mono);
+      padding: 5px 9px;
+      color: white;
+    }
+    .viewer button:hover {
+      background: #2b4655;
+    }
+    .viewer select {
+      padding-right: 4px;
+    }
+    .lanes {
+      display: grid;
+      grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+      gap: 1px;
+      background: #40515b;
+    }
+    .lane {
+      position: relative;
+      background: radial-gradient(100% 80% at 48% 40%, #203d50, #102432);
+      overflow: hidden;
+      min-width: 0;
+    }
+    .laneTitle {
+      position: absolute;
+      top: 17px;
+      left: 20px;
+      right: 20px;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .lane h2 {
+      font-size: 19px;
+      letter-spacing: -0.4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      line-height: 1.2;
+    }
+    .lane h2:before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .badge {
+      font: 11px var(--mono);
+      font-weight: 600;
+      color: var(--accent);
+      padding: 4px 8px;
+      background: #0b1b28;
+      border: 1px solid #66849266;
+      border-radius: 6px;
+      text-transform: uppercase;
+    }
+    .robot {
+      width: 100%;
+      display: block;
+      height: clamp(290px, 28vw, 350px);
+      touch-action: none;
+      cursor: grab;
+    }
+    .robot:active {
+      cursor: grabbing;
+    }
+    .metrics {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: end;
+      padding: 0 20px 16px;
+    }
+    .numeric {
+      font: 600 clamp(28px, 3.15vw, 40px)/1.1 var(--mono);
+      letter-spacing: -2px;
+      white-space: nowrap;
+      color: var(--accent);
+    }
+    .metrics .unit {
+      font: 15px var(--mono);
+      letter-spacing: 0;
+      color: #b9c9d2;
+    }
+    .sub {
+      font: 11px/1.6 var(--mono);
+      color: #afc4d0;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .moment {
+      font: 600 19px/1.45 var(--mono);
+      color: #f3fcff;
+    }
+    .end {
+      text-align: right;
+    }
+    .playbar {
+      background: #0a1822;
+      gap: 16px;
+      padding: 15px 20px;
+      border-top: 1px solid #ffffff22;
+    }
+    .playbar input {
+      accent-color: var(--mint);
+      width: 100%;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .playbar button {
+      display: grid;
+      place-items: center;
+      background: var(--mint);
+      color: #092b2d;
+      border: 0;
+      border-radius: 50%;
+      width: 35px;
+      height: 35px;
+      flex: none;
+    }
+    .playbar button:hover {
+      background: #9effe9;
+    }
+    .playbar output {
+      font: 13px var(--mono);
+      width: 140px;
+      white-space: nowrap;
+      color: #b9cad4;
+    }
+    .playbar output b {
+      color: white;
+    }
+    .detail {
+      color: var(--soft);
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    h2 {
+      font-size: 22px;
+      letter-spacing: -0.65px;
+      margin: 24px 0 10px;
+    }
+    p {
+      margin: 0.4em 0;
+    }
+    aside {
+      border-left: 4px solid #058177;
+      color: #3c5362;
+      background: #f9fdfd;
+      margin: 19px 0 16px;
+      padding: 12px 16px;
+      font-size: 14px;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      min-width: 0;
+    }
+    .panel {
+      padding: 15px;
+      background: white;
+      border: 1px solid #dce5e6;
+      border-radius: 13px;
+      min-width: 0;
+      overflow: auto;
+    }
+    .chart {
+      display: block;
+      width: 100%;
+      height: 165px;
+      cursor: crosshair;
+    }
+    .panel h3 {
+      margin: 0;
+      font-size: 15px;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--soft);
+    }
+    .legend span:before {
+      display: inline-block;
+      content: "";
+      width: 14px;
+      height: 4px;
+      vertical-align: middle;
+      background: var(--accent);
+      border-radius: 2px;
+      margin-right: 6px;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 13px;
+    }
+    td,
+    th {
+      white-space: nowrap;
+      text-align: right;
+      padding: 10px 12px;
+    }
+    td {
+      font: 13px var(--mono);
+      border-top: 1px solid var(--grid);
+    }
+    th {
+      font-weight: 600;
+      color: var(--soft);
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+    .heat td,
+    .heat th {
+      text-align: center;
+      border-radius: 6px;
+      border: 3px solid white;
+    }
+    .heat th:first-child {
+      text-align: left;
+    }
+    .heat td {
+      font-weight: 700;
+    }
+    .foot {
+      border-top: 1px solid var(--grid);
+      margin-top: 22px;
+      padding-top: 13px;
+      font: 12px/1.7 var(--mono);
+      color: var(--soft);
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 870px) {
+      .lane h2 {
+        font-size: 16px;
+      }
+      .laneTitle {
+        left: 13px;
+        right: 13px;
+      }
+      .metrics {
+        padding: 0 12px 13px;
+      }
+      .moment {
+        font-size: 16px;
+      }
+      .sub {
+        font-size: 10px;
+      }
+      .badge {
+        font-size: 10px;
+      }
+      .numeric {
+        font-size: 25px;
+      }
+      .robot {
+        height: 245px;
+      }
+      .cards {
+        grid-template-columns: 1fr;
+      }
+      .setup {
+        gap: 6px;
+      }
+      .brand .tag {
+        display: none;
+      }
+    }
+    @media (max-width: 690px) {
+      main {
+        width: 94%;
+        padding-top: 11px;
+      }
+      .lanes {
+        grid-template-columns: 1fr;
+      }
+      .robot {
+        height: 230px;
+      }
+      .setup {
+        display: grid;
+        gap: 3px;
+      }
+      .setup .small {
+        display: block;
+      }
+      .setup .case {
+        font-size: 14px;
+      }
+      .topline,
+      .playbar {
+        padding: 11px 13px;
+        gap: 8px;
+      }
+      .topline {
+        font-size: 11px;
+      }
+      .control {
+        gap: 6px;
+      }
+      .playbar output {
+        font-size: 10px;
+      }
+      .brand {
+        font-size: 22px;
+      }
+      .viewer button,
+      .viewer select {
+        font-size: 11px;
+      }
+      .playbar {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+      }
+      .lane h2 {
+        font-size: 18px;
+      }
+      .metrics {
+        padding: 0 17px 13px;
+      }
+      .numeric {
+        font-size: 30px;
+      }
+      .laneTitle {
+        left: 17px;
+        right: 17px;
+      }
+      .moment {
+        font-size: 19px;
+      }
+      .panel {
+        padding: 9px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <rect width="40" height="40" rx="12" fill="#102935" />
+          <path
+            d="M8 12h5q6 0 9 9t7 8h3M8 19h4q4 0 6 6t7 7"
+            fill="none"
+            stroke="#56ead1"
+            stroke-width="3"
+            stroke-linecap="round"
+          />
+          <path stroke="#fff" stroke-width="3" d="M26 10v10m6-10v10" />
+        </svg>
+        <div>QDD<span>stop</span></div>
+        <div class="tag">Active braking</div>
+      </div>
+      <div class="setup">
+        <span class="case" id="title"></span><span class="small" id="meta"></span>
+      </div>
+    </header>
+    <section class="viewer">
+      <div class="topline">
+        <div class="control">
+          <b>Tool displacement</b
+          ><select aria-label="Observed point" id="probe"></select
+          ><span id="delay"></span>
+        </div>
+        <div class="control">
+          <span>Drag to orbit</span><button id="reset">Reset view</button><span>SIMULATION</span>
+        </div>
+      </div>
+      <div class="lanes" id="lanes"></div>
+      <div class="playbar">
+        <button id="play" aria-label="Play replay"></button
+        ><input type="range" min="0" id="seek" step="any" aria-label="Replay time" /><output
+          id="clock"
+        ></output>
+        <select id="rate" aria-label="Playback speed">
+          <option value=".05">0.05×</option>
+          <option value=".1" selected>0.1×</option>
+          <option value=".25">0.25×</option>
+          <option value=".5">0.5×</option>
+          <option value="1">1×</option>
+        </select>
+      </div>
+    </section>
+    <p class="detail" id="caption"></p>
+    <div class="row">
+      <h2>What happened after the request?</h2>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="cards" id="cards"></div>
+    <h2>Trial summary</h2>
+    <div class="panel"><table id="stats"></table></div>
+    <p class="detail" id="limits"></p>
+    <section id="sweep">
+      <h2>Speed and reaction delay</h2>
+      <div class="panel"><table class="heat" id="heat"></table></div>
+      <p class="detail" id="gridNote"></p>
+    </section>
+    <aside>
+      Active holding needs drive power and fresh feedback. The rigid-body simulation checks command
+      samples against the configured model. It cannot certify collision clearance, electrical
+      braking capacity or thermal safety. A failed trace ends at its last observed state.
+    </aside>
+    <div class="foot">
+      QDDstop &nbsp; / &nbsp; Local simulation &nbsp; · &nbsp; Model-based braking for
+      torque-controlled arms
+    </div>
+  </main>
+  <script type="application/json" id="replay">
+    /*REPLAY_DATA*/
+  </script>
+  <script>
+    "use strict";
+    const d = JSON.parse(document.getElementById("replay").textContent);
+    const $ = (id) => document.getElementById(id),
+      lanes = $("lanes");
+    const el = (tag, root, text = "", cls = "") => {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      node.className = cls;
+      root.append(node);
+      return node;
+    };
+    const colors = {
+      brake: ["#56ead1", "#007f76", "QDDstop"],
+      fixed: ["#ffc767", "#c27b10", "Fixed damping"],
+      off: ["#ff8b80", "#d1534b", "Torque off"],
+    };
+    const ms = (t) => (t == null ? "—" : (1000 * t).toFixed(0) + " ms");
+    const hasTip = d.probes.length > 0;
+    const n = d.names.length;
+    const tMax = d.duration;
+    $("title").textContent = d.title;
+    $("meta").textContent = n + " axes  ·  " + Number((1 / d.dt).toFixed(2)) + " Hz";
+    $("delay").textContent = ms(d.delay) + " reaction delay";
+    $("seek").max = tMax;
+    if (hasTip)
+      d.probes.forEach((p, i) => {
+        el("option", $("probe"), p).value = i;
+      });
+    else {
+      $("probe").hidden = true;
+      $("probe").previousElementSibling.textContent = "Kinetic energy";
+    }
+    lanes.style.setProperty("--cols", d.traces.length);
+    let selected = 0;
+    const difference = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    function reading(tr, f) {
+      return hasTip
+        ? difference(f.xyz[n + selected], tr.frames[0].xyz[n + selected]) * 1000
+        : f.energy;
+    }
+    const lockNames = {
+      plant_joint_speed: "Speed limit",
+      plant_joint_position: "Joint limit",
+      absorption_budget: "Power budget",
+      joint_room: "Joint room",
+      insufficient_hold_effort: "Hold effort",
+    };
+    const modes = {
+      brake: "Braking",
+      capture: "Capturing",
+      hold: "Holding",
+      off: "Unpowered",
+      fixed: "Damping",
+      delay: "Delay",
+      end: "End",
+      fault: "Fault",
+    };
+    const groups = d.traces.map((tr) => {
+      const stat = tr.stats,
+        [color, chart, name] = colors[stat.method];
+      const lane = el("div", lanes, "", "lane");
+      lane.style.setProperty("--accent", color);
+      const caption = el("div", lane, "", "laneTitle");
+      el("h2", caption, name);
+      const badge = el("span", caption, "", "badge");
+      const canvas = el("canvas", lane, "", "robot");
+      const metrics = el("div", lane, "", "metrics"),
+        left = el("div", metrics),
+        right = el("div", metrics, "", "end");
+      const label = el("div", left, "", "sub"),
+        read = el("div", left, "", "numeric");
+      el(
+        "div",
+        right,
+        stat.fault ? "Trial ended" : stat.hold_s != null ? "Hold latched" : "Settled",
+        "sub",
+      );
+      el("div", right, ms(stat.fault ? stat.end_s : (stat.hold_s ?? stat.settled_s)), "moment");
+      const mark = el("span", $("legend"), name);
+      mark.style.setProperty("--accent", chart);
+      return { tr, stat, color, chart, name, lane, canvas, badge, label, read };
+    });
+    const coords = d.traces.flatMap((tr) => tr.frames.map((f) => f.xyz));
+    let yaw = 0.39,
+      pitch = 0.29,
+      extent = null;
+    function project(v) {
+      const [x, y, z] = v,
+        depth = x * Math.cos(yaw) + y * Math.sin(yaw);
+      return [
+        x * Math.sin(yaw) - y * Math.cos(yaw),
+        depth * Math.sin(pitch) - z * Math.cos(pitch),
+        depth * Math.cos(pitch) + z * Math.sin(pitch),
+      ];
+    }
+    function bounds() {
+      let l = Infinity,
+        r = -Infinity,
+        t = Infinity,
+        b = -Infinity,
+        z = Infinity;
+      for (const xyz of coords)
+        for (const pt of xyz) {
+          const [x, y] = project(pt);
+          l = Math.min(l, x);
+          r = Math.max(r, x);
+          t = Math.min(t, y);
+          b = Math.max(b, y);
+          z = Math.min(z, pt[2]);
+        }
+      return { l, r, t, b, z };
+    }
+    function ctxFor(canvas) {
+      const scale = Math.min(2, devicePixelRatio || 1),
+        w = canvas.clientWidth,
+        h = canvas.clientHeight;
+      if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
+        canvas.width = Math.round(w * scale);
+        canvas.height = Math.round(h * scale);
+      }
+      const c = canvas.getContext("2d");
+      c.setTransform(scale, 0, 0, scale, 0, 0);
+      c.clearRect(0, 0, w, h);
+      return { c, w, h };
+    }
+    function line(c, a, b, color, width) {
+      c.beginPath();
+      c.moveTo(...a.slice(0, 2));
+      c.lineTo(...b.slice(0, 2));
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.stroke();
+    }
+    function dot(c, a, r, color) {
+      c.beginPath();
+      c.arc(a[0], a[1], r, 0, 2 * Math.PI);
+      c.fillStyle = color;
+      c.fill();
+    }
+    function bar(c, a, b, r, colors) {
+      let dx = b[0] - a[0],
+        dy = b[1] - a[1],
+        l = Math.hypot(dx, dy);
+      if (l < 1) return;
+      dx = (dx / l) * r;
+      dy = (dy / l) * r;
+      const grad = c.createLinearGradient(a[0] - dy, a[1] + dx, a[0] + dy, a[1] - dx);
+      colors.forEach((v, i) => grad.addColorStop(i / (colors.length - 1), v));
+      line(c, a, b, "#021521", r * 2 + 2);
+      line(c, a, b, grad, r * 2);
+    }
+    function indexAt(t, frames) {
+      let a = 0,
+        b = frames.length - 1;
+      while (a < b) {
+        let m = Math.ceil((a + b) / 2);
+        if (frames[m].t <= t + 1e-10) a = m;
+        else b = m - 1;
+      }
+      return a;
+    }
+    function drawArm(group, t) {
+      const { canvas, tr, stat, badge, read, label, color } = group;
+      const { c, w, h } = ctxFor(canvas);
+      const idx = indexAt(t, tr.frames),
+        f = tr.frames[idx],
+        end = idx === tr.frames.length - 1;
+      badge.textContent =
+        end && stat.fault
+          ? lockNames[stat.fault] || "Fault"
+          : end && stat.hold_s != null
+            ? "Holding"
+            : end && stat.settled_s != null
+              ? "Settled"
+              : modes[f.mode];
+      const max = hasTip && end ? stat.probes[d.probes[selected]].peak_displacement_m * 1000 : null;
+      label.textContent = hasTip ? (end ? "Peak excursion" : "Displacement") : "Kinetic energy";
+      read.textContent = (max ?? reading(tr, f)).toFixed(hasTip ? 1 : 3);
+      el("span", read, hasTip ? " mm" : " J", "unit");
+      const e = extent;
+      const s = Math.min((w - 65) / Math.max(e.r - e.l, 0.1), (h - 95) / Math.max(e.b - e.t, 0.1));
+      const point = (v) => {
+        let [x, y, z] = project(v);
+        return [
+          w * 0.5 + (x - (e.l + e.r) * 0.5) * s,
+          h * 0.5 + 16 + (y - (e.t + e.b) * 0.5) * s,
+          z,
+        ];
+      };
+      c.lineCap = "round";
+      c.lineJoin = "round";
+      // A reference grid follows the camera. It does not participate in the dynamics.
+      const ground = e.z - 0.025;
+      c.save();
+      c.beginPath();
+      c.rect(0, 52, w, h);
+      c.clip();
+      const step = Math.pow(10, Math.round(Math.log10(35 / s)));
+      const center = coords[0][0];
+      for (let k = -15; k <= 15; k++) {
+        const v = k * step,
+          xx = center[0],
+          yy = center[1];
+        line(
+          c,
+          point([xx + v, yy - 15 * step, ground]),
+          point([xx + v, yy + 15 * step, ground]),
+          "#5c8d9e35",
+          0.8,
+        );
+        line(
+          c,
+          point([xx - 15 * step, yy + v, ground]),
+          point([xx + 15 * step, yy + v, ground]),
+          "#5c8d9e35",
+          0.8,
+        );
+      }
+      c.restore();
+      const root = f.xyz.filter((v, i) => d.parents[i] < 0 && i < n);
+      const mast = [0, 1, 2].map((j) => root.reduce((a, b) => a + b[j], 0) / root.length);
+      const r = Math.max(4.5, Math.min(10, s * 0.024));
+      const floor = point([mast[0], mast[1], ground]);
+      const metal = ["#507387", "#a6bbc5", "#f4f9fd", "#bacdd7", "#698999"];
+      const frame = ["#20394b", "#37576a", "#517387", "#314d61", "#1c3444"];
+      if (root.length === 2) {
+        c.save();
+        c.translate(floor[0], floor[1]);
+        c.scale(1, 0.32);
+        dot(c, [0, 0], r * 4, "#07172195");
+        dot(c, [0, 0], r * 2.7, "#466377");
+        c.restore();
+        bar(c, point(mast), floor, r * 1.45, frame);
+        bar(c, point(root[0]), point(root[1]), r * 1.8, frame);
+      } else
+        for (const joint of root) {
+          bar(c, point(joint), point([joint[0], joint[1], ground]), r, frame);
+          dot(c, point(joint), r * 1.2, "#b6cbd4");
+        }
+      const xyz = f.xyz.map(point),
+        initial = tr.frames[0].xyz.map(point);
+      c.setLineDash([4, 4]);
+      d.parents.forEach((parent, i) => {
+        if (parent >= 0) line(c, initial[parent], initial[i], "#c0ddea66", 1.5);
+      });
+      c.setLineDash([]);
+      const bones = d.parents
+        .map((parent, i) => ({ i, parent }))
+        .filter((x) => x.parent >= 0)
+        .sort((a, b) => xyz[a.i][2] + xyz[a.parent][2] - xyz[b.i][2] - xyz[b.parent][2]);
+      for (const { i, parent } of bones) {
+        const a = xyz[parent],
+          b = xyz[i];
+        if (i >= n) {
+          const active = i === n + selected;
+          const mid = [a[0] * 0.39 + b[0] * 0.61, a[1] * 0.39 + b[1] * 0.61];
+          bar(
+            c,
+            a,
+            mid,
+            r * 0.97,
+            active ? ["#395769", color, "#f2faff", color, "#293a47"] : frame,
+          );
+          const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+          for (const sign of [-1, 1]) {
+            const offset = [-Math.sin(angle) * r * 0.73 * sign, Math.cos(angle) * r * 0.73 * sign];
+            line(
+              c,
+              [mid[0] + offset[0], mid[1] + offset[1]],
+              [b[0] + offset[0] * 0.7, b[1] + offset[1] * 0.7],
+              active ? color : "#c8dbe1",
+              r * 0.35,
+            );
+          }
+        } else {
+          bar(c, a, b, r * 0.84, metal);
+        }
+        dot(c, a, r * 1.2, "#0a1c27");
+        dot(c, a, r * 1.02, "#b6cbd4");
+        dot(c, a, r * 0.78, "#213d52");
+        dot(c, a, r * 0.48, "#6a8c9e");
+        dot(c, a, r * 0.26, "#162c3b");
+        if (i < n) dot(c, b, r * 0.8, "#c5d8e1");
+      }
+      if (hasTip) {
+        const j = n + selected;
+        c.beginPath();
+        tr.frames.slice(0, idx + 1).forEach((sample, i) => {
+          const xy = point(sample.xyz[j]);
+          if (!i) c.moveTo(xy[0], xy[1]);
+          else c.lineTo(xy[0], xy[1]);
+        });
+        c.strokeStyle = color;
+        c.shadowColor = color;
+        c.shadowBlur = 6;
+        c.lineWidth = 3;
+        c.stroke();
+        c.shadowBlur = 0;
+        dot(c, initial[j], 3.2, "white");
+        dot(c, xyz[j], 7, color + "38");
+        dot(c, xyz[j], 4.2, color);
+        dot(c, xyz[j], 1.8, "#0e2530");
+      }
+    }
+    const plots = [
+      ["Tool excursion", "mm", (tr, f) => reading(tr, f)],
+      ["Kinetic energy", "J", (_, f) => f.energy],
+      ["Mechanical absorption", "W", (_, f) => f.power],
+    ].filter((a, i) => i || hasTip);
+    for (const p of plots) {
+      const card = el("div", $("cards"), "", "panel");
+      el("h3", card, p[0] + " · " + p[1]);
+      p.push(el("canvas", card, "", "chart"));
+    }
+    function chart([title, unit, value, canvas], t) {
+      const { c, w, h } = ctxFor(canvas),
+        left = 43,
+        bottom = h - 24,
+        right = w - 16;
+      let peak = groups.reduce(
+        (x, g) => Math.max(x, ...g.tr.frames.map((f) => value(g.tr, f) || 0)),
+        1e-6,
+      );
+      if (unit === "W") peak = Math.max(peak, d.budget);
+      const max = peak * 1.08;
+      const xx = (x) => left + ((right - left) * x) / tMax,
+        yy = (y) => bottom - ((bottom - 16) * y) / max;
+      c.font = "10px monospace";
+      c.textAlign = "right";
+      c.fillStyle = "#e6eef2";
+      c.fillRect(left, 12, xx(d.delay) - left, bottom - 12);
+      for (const k of [0, 0.5, 1]) {
+        const y = yy(peak * k);
+        line(c, [left, y], [right, y], "#ccd8de", 0.8);
+        c.fillStyle = "#607583";
+        c.fillText((peak * k).toFixed(peak < 10 ? 2 : 1), left - 7, y + 3);
+        c.fillText((k * tMax * 1000).toFixed(0) + (k == 1 ? " ms" : ""), xx(k * tMax) + 7, h - 5);
+      }
+      if (unit === "W") {
+        c.setLineDash([3, 3]);
+        line(c, [xx(d.delay), yy(d.budget)], [right, yy(d.budget)], "#445963", 1.5);
+        c.setLineDash([]);
+        c.fillStyle = "#405869";
+        c.fillText("budget", right, yy(d.budget) - 5);
+      }
+      for (const g of [...groups].reverse()) {
+        c.beginPath();
+        g.tr.frames.forEach((f, i) => {
+          const v = value(g.tr, f);
+          if (v !== null) c[i ? "lineTo" : "moveTo"](xx(f.t), yy(v));
+        });
+        c.strokeStyle = g.chart;
+        c.lineWidth = 2.2;
+        c.lineJoin = "round";
+        c.stroke();
+      }
+      const cursor = xx(t);
+      line(c, [cursor, 10], [cursor, bottom], "#36516470", 1);
+      for (const g of groups) {
+        const f = g.tr.frames[indexAt(t, g.tr.frames)],
+          v = value(g.tr, f);
+        if (t <= g.stat.end_s + 1e-10 && v !== null) dot(c, [cursor, yy(v)], 3.7, g.chart);
+      }
+      canvas.onclick = (e) =>
+        jump(Math.max(0, Math.min(tMax, ((e.offsetX - left) / (right - left)) * tMax)));
+    }
+    const table = (root, cells, header = false) => {
+      const row = el("tr", root);
+      return cells.map((x, i) => el(header || !i ? "th" : "td", row, x));
+    };
+    function details() {
+      $("caption").textContent =
+        "World-space joint centers with illustrative link widths. Dashed lines show the initial pose. " +
+        (hasTip ? "The colored trace follows the selected point. " : "") +
+        "Shading marks the reaction delay.";
+      $("stats").replaceChildren();
+      table(
+        $("stats"),
+        [
+          "Method",
+          "Settled",
+          "Hold",
+          hasTip ? "Peak excursion" : "Peak energy",
+          "Peak absorption¹",
+          "Absorbed work",
+          "Outcome",
+        ],
+        true,
+      );
+      groups.forEach(({ stat, name }) => {
+        const reading = hasTip
+          ? (stat.probes[d.probes[selected]].peak_displacement_m * 1000).toFixed(1) + " mm"
+          : stat.peak_kinetic_j.toFixed(3) + " J";
+        table($("stats"), [
+          name,
+          ms(stat.settled_s),
+          ms(stat.hold_s),
+          reading,
+          stat.peak_active_absorption_w.toFixed(2) + " W",
+          stat.absorbed_j.toFixed(3) + " J",
+          stat.fault ??
+            (stat.exceeded.length
+              ? stat.exceeded.join(", ")
+              : stat.hold_s != null
+                ? "Active hold"
+                : stat.settled_s != null
+                  ? "In speed band"
+                  : "Unsettled"),
+        ]);
+      });
+      const active = groups[0].stat,
+        why = Object.entries(active.limiting_ticks)
+          .map(([k, v]) => k + " × " + v)
+          .join(" · ");
+      $("limits").textContent =
+        "¹ Peak at command samples after the delay. Work and excursion include the delay. " +
+        (groups.length > 1 ? "The fixed damping gain is " + d.fixed_gain + " s⁻¹. " : "") +
+        (why ? "Brake constraints by tick — " + why + "." : "");
+    }
+    function heatmap() {
+      if (!d.sweep.length) {
+        $("sweep").hidden = true;
+        return;
+      }
+      const speeds = [...new Set(d.sweep.map((r) => r.speed_scale))],
+        delays = [...new Set(d.sweep.map((r) => r.delay_s))];
+      const root = $("heat");
+      table(root, ["Initial speed", ...delays.map(ms)], true);
+      const value = (r) => (hasTip ? r.max_probe_displacement_m * 1000 : r.hold_s * 1000);
+      const top = Math.max(1, ...d.sweep.filter((r) => r.held).map(value));
+      for (const speed of speeds) {
+        const row = el("tr", root);
+        el("th", row, speed.toFixed(2) + "×");
+        for (const r of d.sweep.filter((x) => x.speed_scale === speed)) {
+          const text = r.fault ? "Fault" : !r.held ? "No hold" : value(r).toFixed(1);
+          const cell = el("td", row, text + (r.exceeded ? "*" : ""));
+          cell.style.backgroundColor = !r.held
+            ? "#ffe2dc"
+            : "hsl(" + (175 - (135 * value(r)) / top) + " 55% 81%)";
+          cell.title =
+            r.fault || (r.exceeded ? "Exceeded " + r.exceeded : "Hold at " + ms(r.hold_s));
+        }
+      }
+      $("gridNote").textContent =
+        (hasTip ? "Largest excursion across all probes in mm" : "Time to hold in ms") +
+        " for active braking. Columns vary the reaction delay. An asterisk marks a budget overrun in the simulated motion. Hover for details. See sweep.csv for each trial.";
+    }
+    const play = $("play"),
+      seek = $("seek");
+    let playing = false,
+      current = tMax,
+      last = 0;
+    function icon() {
+      play.textContent = playing ? "Ⅱ" : "▶";
+      play.setAttribute("aria-label", playing ? "Pause replay" : "Play replay");
+    }
+    function render(t) {
+      current = t;
+      seek.value = t;
+      if (!extent) extent = bounds();
+      groups.forEach((g) => drawArm(g, t));
+      plots.forEach((p) => chart(p, t));
+      $("clock").replaceChildren();
+      el("b", $("clock"), ms(t));
+      el("span", $("clock"), " / " + ms(tMax));
+    }
+    function jump(t) {
+      playing = false;
+      icon();
+      render(t);
+    }
+    function run(now) {
+      if (!playing) return;
+      const t = Math.min(tMax, current + ((now - last) / 1000) * Number($("rate").value));
+      last = now;
+      render(t);
+      if (t >= tMax) {
+        playing = false;
+        icon();
+      } else requestAnimationFrame(run);
+    }
+    play.onclick = () => {
+      playing = !playing;
+      icon();
+      if (playing) {
+        if (current >= tMax) render(0);
+        last = performance.now();
+        requestAnimationFrame(run);
+      }
+    };
+    seek.oninput = () => jump(Number(seek.value));
+    $("probe").onchange = () => {
+      selected = Number($("probe").value);
+      details();
+      render(current);
+    };
+    $("reset").onclick = () => {
+      yaw = 0.39;
+      pitch = 0.29;
+      extent = null;
+      render(current);
+    };
+    for (const { canvas } of groups) {
+      let drag = null;
+      canvas.onpointerdown = (e) => {
+        drag = [e.clientX, e.clientY, yaw, pitch];
+        canvas.setPointerCapture(e.pointerId);
+      };
+      canvas.onpointermove = (e) => {
+        if (!drag) return;
+        yaw = drag[2] + (e.clientX - drag[0]) * 0.012;
+        pitch = Math.max(-1.3, Math.min(1.3, drag[3] + (e.clientY - drag[1]) * 0.01));
+        extent = null;
+        render(current);
+      };
+      canvas.onlostpointercapture = () => (drag = null);
+    }
+    window.onresize = () => render(current);
+    details();
+    heatmap();
+    icon();
+    render(current);
+    window.qddstopSeek = jump;
+  </script>
+</html>

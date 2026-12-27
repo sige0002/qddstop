@@ -1,0 +1,18 @@
+{
+  "title": "One-axis gravity load",
+  "urdf": "pendulum.urdf",
+  "joint_order": ["hinge"],
+  "q": [1.4],
+  "v": [-1.2],
+  "armature": [0.01],
+  "limits": {
+    "effort": 10,
+    "hold_effort": 6,
+    "acceleration": 25,
+    "absorption_w": 12
+  },
+  "dt": 0.002,
+  "delay": 0.02,
+  "duration": 0.5,
+  "probes": [{"name": "Tip", "link": "bar", "offset": [0,0,-1]}]
+}
