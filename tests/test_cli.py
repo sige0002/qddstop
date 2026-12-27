@@ -81,3 +81,10 @@ def test_strict_scene_parser(tmp_path):
     p.write_text('{"dt":0.01,"dt":0.001}')
     with pytest.raises(ValueError, match="duplicate"):
         load_scene(p)
+
+
+def test_run_cannot_replace_input_scene_with_summary(tmp_path):
+    scene = copy_example(tmp_path).rename(tmp_path / "summary.json")
+    before = scene.read_bytes()
+    assert main(["run", str(scene), "--out", str(tmp_path)]) == 2
+    assert scene.read_bytes() == before

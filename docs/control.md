@@ -67,6 +67,8 @@ An unavailable drive, an invalid measurement, an infeasible command or a missed 
 
 To leave hold or clear a fault, first arrange another validated means of supporting the load. `reset(q, v, now=..., sampled_at=..., powered=True)` checks a fresh low-speed measurement and static gravity effort before returning to idle. It cannot verify that an external handoff has happened.
 
+Use the same clock across requests. The reset sample must postdate every earlier call, including calls during a latched fault and unsuccessful reset attempts. After reset, the first brake sample must postdate the reset itself. Idle time between requests does not count as a missed active tick.
+
 ## Safety boundary
 
 - Active control requires an intact power source, drive communication, sensors, torque authority and a functioning controller. Loss of power can allow a gravity-loaded arm to fall. Independently engineer the required physical protection.

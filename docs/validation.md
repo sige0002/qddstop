@@ -37,7 +37,7 @@ The active controller's peak command is constrained by gross absorption for 10 t
 qddstop demo --out run
 ```
 
-The [offline replay](https://github.com/sige0002/qddstop/raw/refs/heads/main/docs/openarm.html) includes six initial velocity scales and eight delays. Every trial starts a new simulation. The previous effort defaults to the bias recomputed at the scaled initial speed.
+The [offline replay](openarm.html) includes six initial velocity scales and eight delays. Every trial starts a new simulation. The previous effort defaults to the bias recomputed at the scaled initial speed.
 
 - 42 of 48 trials reached hold without a detected replay overrun.
 - Four trials at 1.75× velocity and 0, 10, 20 or 22 ms delay found no braking gain meeting the power budget. Their traces end without a new torque.

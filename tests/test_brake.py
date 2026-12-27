@@ -172,6 +172,35 @@ def test_old_feedback_cannot_clear_fault(pendulum):
     assert b.mode == Mode.FAULT
 
 
+def test_reset_requires_feedback_after_all_fault_and_reset_attempts(pendulum):
+    b = control(pendulum)
+    fault = step(b, t=1, powered=False)
+    assert step(b, t=2) == fault
+    for now, stamp in [(1.1, 1.1), (2.001, 2.0), (2.002, 2.001)]:
+        with pytest.raises(ValueError, match="reset_requires_new_measurement"):
+            b.reset([1.0], [0.0], now=now, sampled_at=stamp, powered=True)
+        assert b.mode == Mode.FAULT
+    b.reset([1.0], [0.0], now=2.004, sampled_at=2.003, powered=True)
+    assert b.mode == Mode.IDLE
+
+
+@pytest.mark.parametrize("now, stamp", [(0.9, 0.9), (1.0, 1.0), (1.002, 1.0)])
+def test_new_stop_rejects_observations_from_before_reset(pendulum, now, stamp):
+    b = control(pendulum)
+    assert step(b, t=0.5, powered=False).mode == Mode.FAULT
+    b.reset([1.0], [0.0], now=1.0, sampled_at=0.999, powered=True)
+    b.request()
+    d = step(b, t=now, stamp=stamp)
+    assert d.mode == Mode.FAULT and d.tau is None and d.reason == "nonmonotone_time"
+
+
+def test_idle_time_does_not_count_as_a_missed_brake_tick(pendulum):
+    b = control(pendulum)
+    b.reset([1.0], [0.0], now=1.0, sampled_at=1.0, powered=True)
+    b.request()
+    assert step(b, t=100.0).mode == Mode.BRAKE
+
+
 def test_clock_and_dropped_ticks(pendulum):
     b = control(pendulum)
     step(b)

@@ -5,9 +5,9 @@
 Give QDDstop a URDF, measured joint state and actuator budgets. It simulates the reaction delay, computes a torque-limited brake and checks whether the arm can hold its weight. Replay one stop or scan a whole robot log.
 
 [![CI](https://github.com/sige0002/qddstop/actions/workflows/ci.yml/badge.svg)](https://github.com/sige0002/qddstop/actions/workflows/ci.yml)
-[Download the offline replay](https://github.com/sige0002/qddstop/raw/refs/heads/main/docs/openarm.html) · [日本語](README.ja.md) · [Control law](docs/control.md) · [Validation](docs/validation.md) · [Research](docs/research.md)
+[Download demo and source (ZIP)](https://github.com/sige0002/qddstop/archive/refs/heads/main.zip) · [日本語](README.ja.md) · [Control law](docs/control.md) · [Validation](docs/validation.md) · [Research](docs/research.md)
 
-[![OpenArm V2 simulation of active braking, fixed damping and torque loss](docs/replay.gif)](https://github.com/sige0002/qddstop/raw/refs/heads/main/docs/openarm.html)
+[![OpenArm V2 simulation of active braking, fixed damping and torque loss](docs/replay.gif)](https://github.com/sige0002/qddstop/archive/refs/heads/main.zip)
 
 In this **14-axis OpenArm V2 simulation**, the left tool moved **53.3 mm** after the request, including 22 ms of reaction delay. Active holding began at 94 ms. The three trials start with the same state and the same previous effort.
 
@@ -23,7 +23,7 @@ The fixed gain was the highest passing integer in a 1–24 s⁻¹ sweep for this
 
 ## Try it
 
-Download the [single HTML file](https://github.com/sige0002/qddstop/raw/refs/heads/main/docs/openarm.html) and open it locally. Scrub the trace, change the observed tool, or drag to orbit. No external scripts or server are required.
+Download the [ZIP](https://github.com/sige0002/qddstop/archive/refs/heads/main.zip), extract it and open `docs/openarm.html` locally. Scrub the trace, change the observed tool, or drag to orbit. No external scripts or server are required.
 
 With [uv](https://docs.astral.sh/uv/), run the simulation directly from GitHub.
 

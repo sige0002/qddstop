@@ -211,6 +211,8 @@ class Brake:
             raise ValueError("require speed_tolerance <= capture_speed < URDF velocity")
         if np.any(self.hold_effort > self.effort) or np.any(self.effort > robot.effort):
             raise ValueError("require hold_effort <= effort <= URDF effort")
+        self._observed_time = -math.inf
+        self._reset_time = -math.inf
         self._clear()
 
     def _clear(self) -> None:
@@ -222,7 +224,17 @@ class Brake:
         self._slow_since: float | None = None
         self._capture_since: float | None = None
         self._moving_since: float | None = None
-        self._fault_time: float | None = None
+
+    def _observe(self, now: float) -> float:
+        """Keep clock history across faults, resets and subsequent requests."""
+        prior = self._observed_time
+        try:
+            t = _number(now, "now", allow_zero=True)
+        except (ValueError, TypeError, OverflowError):
+            # Active ticks still validate this timestamp in _measurement.
+            return prior
+        self._observed_time = max(prior, t)
+        return prior
 
     @property
     def mode(self) -> Mode:
@@ -258,32 +270,31 @@ class Brake:
         self, q: ArrayLike, v: ArrayLike, *, now: float, sampled_at: float, powered: bool
     ) -> None:
         """Return to idle. Arrange another means of support before ending active hold."""
+        prior = self._observe(now)
         try:
             x, w = self._measurement(q, v, now, sampled_at, powered)
-            if self._fault_time is not None and (
-                now <= self._fault_time or sampled_at <= self._fault_time
-            ):
+            if now <= prior or sampled_at <= prior:
                 raise _Infeasible("reset_requires_new_measurement")
-            if (self._last is not None and now <= self._last) or (
-                self._stamp is not None and sampled_at <= self._stamp
-            ):
-                raise _Infeasible("nonmonotone_time")
             if np.any(np.abs(w) > self.tolerance):
                 raise _Infeasible("still_moving")
             if np.any(np.abs(self.robot.dynamics(x, w).gravity) > self.hold_effort):
                 raise _Infeasible("insufficient_hold_effort")
         except _Infeasible as exc:
             raise ValueError(str(exc)) from exc
+        self._reset_time = float(now)
         self._clear()
 
     def step(
         self, q: ArrayLike, v: ArrayLike, *, now: float, sampled_at: float, powered: bool
     ) -> Decision:
         """Compute one torque proposal. The first fault persists until a valid reset."""
+        prior = self._observe(now)
         if self._mode in (Mode.IDLE, Mode.FAULT):
             return Decision(self._mode, self._reason)
         try:
             x, w = self._measurement(q, v, now, sampled_at, powered)
+            if now < prior or sampled_at <= self._reset_time:
+                raise _Infeasible("nonmonotone_time")
             if self._last is not None and self._stamp is not None:
                 if now <= self._last or sampled_at <= self._stamp:
                     raise _Infeasible("nonmonotone_time")
@@ -303,10 +314,6 @@ class Brake:
         ) as exc:
             self._reason = f"invalid_input_or_model: {exc}"
         self._mode = Mode.FAULT
-        try:
-            self._fault_time = _number(now, "now", allow_zero=True)
-        except (ValueError, OverflowError):
-            self._fault_time = None
         return Decision(self._mode, self._reason)
 
     def _tick(self, q: Vector, v: Vector, now: float) -> Decision:

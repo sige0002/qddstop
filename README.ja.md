@@ -5,7 +5,7 @@
 URDF、関節位置・速度、トルク上限から、指令の遅れ、能動制動、重力に逆らった姿勢保持をシミュレーションします。双腕を含む固定ベースのトルク制御ロボットが対象です。記録したログの各時点で停止要求が出た場合も比較できます。
 
 [![CI](https://github.com/sige0002/qddstop/actions/workflows/ci.yml/badge.svg)](https://github.com/sige0002/qddstop/actions/workflows/ci.yml)
-[ブラウザ用の再生ファイルをダウンロード](https://github.com/sige0002/qddstop/raw/refs/heads/main/docs/openarm.html) · [English](README.md) · [制御則](docs/control.md) · [検証条件](docs/validation.md)
+[デモとソースをダウンロード（ZIP）](https://github.com/sige0002/qddstop/archive/refs/heads/main.zip) · [English](README.md) · [制御則](docs/control.md) · [検証条件](docs/validation.md)
 
 ![OpenArm V2 の制動比較](docs/replay.gif)
 
@@ -23,7 +23,7 @@ URDF、関節位置・速度、トルク上限から、指令の遅れ、能動�
 
 ## すぐに試す
 
-[HTMLファイル](https://github.com/sige0002/qddstop/raw/refs/heads/main/docs/openarm.html)を保存してブラウザで開くと、オフラインで軌跡とグラフを確認できます。画面をドラッグすると視点を変えられます。
+[ZIP](https://github.com/sige0002/qddstop/archive/refs/heads/main.zip) を展開し、`docs/openarm.html` をブラウザで開くと、オフラインで軌跡とグラフを確認できます。画面をドラッグすると視点を変えられます。
 
 [uv](https://docs.astral.sh/uv/) のある環境なら、次のコマンドで再計算できます。
 

@@ -98,12 +98,32 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _check_outputs(args: argparse.Namespace) -> None:
+    """A scan of a previous brake.csv must never replace its own input."""
+    outputs = ["brake.csv", "positions.csv", "report.html", "summary.json"]
+    sources = [args.scene]
+    if args.task == "scan":
+        sources.append(args.log)
+        outputs.append("scan.csv")
+    else:
+        if args.compare:
+            outputs.extend(["fixed.csv", "off.csv"])
+        if args.sweep:
+            outputs.append("sweep.csv")
+    for filename in outputs:
+        dest = args.out / filename
+        if dest.exists() and any(source.exists() and source.samefile(dest) for source in sources):
+            raise ValueError(f"{dest} would overwrite an input, choose a different --out")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         if args.task == "inspect":
             _inspect(args)
             return 0
+        if args.task in ("run", "scan"):
+            _check_outputs(args)
         if args.task == "scan":
             source_scene = load_scene(args.scene)
             result = scan(source_scene, args.log, stride=args.stride, use_tau=args.use_tau)

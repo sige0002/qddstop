@@ -41,6 +41,17 @@ def test_scan_roundtrip_output(tmp_path, arm):
     assert (out / "report.html").is_file()
 
 
+@pytest.mark.parametrize("name", ["brake.csv", "positions.csv", "scan.csv"])
+def test_scan_cannot_overwrite_its_log(tmp_path, arm, name):
+    scene = copy_example(tmp_path)
+    log = tmp_path / name
+    arm.run().write_csv(log)
+    before = log.read_bytes()
+    assert main(["scan", str(scene), str(log), "--out", str(tmp_path)]) == 2
+    assert log.read_bytes() == before
+    assert not (tmp_path / "report.html").exists()
+
+
 @pytest.mark.parametrize(
     "raw",
     [
